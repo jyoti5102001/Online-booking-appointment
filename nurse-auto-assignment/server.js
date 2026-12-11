@@ -3,6 +3,8 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import cors from "cors";
+import authRoutes from "./routes/authRoutes.js";
+import nurseRoutes from "./routes/nurseRoutes.js";
 
 dotenv.config();
 
@@ -14,6 +16,9 @@ app.use(express.json());
 
 
 // Routes
+
+app.use("/api/auth", authRoutes);
+app.use("/api/nurses", nurseRoutes);
 app.use("/api/health", healthRoutes);
 
 const PORT = process.env.PORT || 5000;

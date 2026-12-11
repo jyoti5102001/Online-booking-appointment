@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const NURSE_SERVICE_TYPES = [
@@ -15,23 +14,11 @@ const NURSE_SERVICE_TYPES = [
 
 const nurseSchema = new mongoose.Schema(
     {
-        // Basic information
-        name: {
-            type: String,
-            trim: true,
-        },
-
-        email: {
-            type: String,
+        // Link with User model
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "user",
             unique: true,
-            lowercase: true,
-            trim: true,
-        },
-
-        phoneNumber: {
-            type: String,
-            unique: true,
-            trim: true,
         },
 
         // Nurse services
@@ -115,6 +102,6 @@ const nurseSchema = new mongoose.Schema(
     }
 );
 
-const Nurse = mongoose.model("Nurse", nurseSchema);
+const Nurse = mongoose.model("nurse", nurseSchema);
 
 export default Nurse;
