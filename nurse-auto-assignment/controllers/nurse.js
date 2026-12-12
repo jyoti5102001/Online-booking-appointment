@@ -1,10 +1,19 @@
+
+
 import Joi from "joi";
+import mongoose from "mongoose";
 
-import nurseModel from "../models/nurse.js";
-import userModel from "../models/user.js";
+import {
+    createNurseProfileService,
+    getNurseProfileService,
+    getAllNursesService,
+    getPendingNursesService,
+    updateNurseStatusService,
+    getNurseDetailByIdService,
+} from "../services/nurse.js";
 
-
-const SERVICE_TYPES = ["HOME_NURSING",
+const SERVICE_TYPES = [
+    "HOME_NURSING",
     "POSTNATAL_CARE",
     "PATIENT_CARE",
     "INJECTION",
@@ -15,39 +24,43 @@ const SERVICE_TYPES = ["HOME_NURSING",
     "NEWBORN_CARE",
 ];
 
+// 1. Create Nurse Profile
 export const createNurseProfile = async (req, res, next) => {
     const nurseSchema = Joi.object({
-        serviceTypes: Joi.array().items(Joi.string().valid(...SERVICE_TYPES)).required(),
+        serviceTypes: Joi.array()
+            .items(Joi.string().valid(...SERVICE_TYPES))
+            .min(1)
+            .required(),
 
         experience: Joi.number().min(0).required(),
-        qualifications: Joi.string().required(),
-        registrationNumber: Joi.string().required(),
-        address: Joi.string().required(),
-        city: Joi.string().required(),
-        pincode: Joi.string().required(),
+        qualifications: Joi.string().trim().required(),
+        registrationNumber: Joi.string().trim().required(),
+        address: Joi.string().trim().required(),
+        city: Joi.string().trim().required(),
+        pincode: Joi.string().trim().required(),
     });
 
     try {
-
         const { error, value } = nurseSchema.validate(req.body);
+
         if (error) {
-            return res.status(400).json({ error: error.details[0].message });
+            return res.status(400).json({
+                success: false,
+                message: error.details[0].message,
+            });
         }
 
-        const existingNurse = await nurseModel.findOne({ userId: req.user.id });
+        const nurse = await createNurseProfileService(
+            req.user.userId,
+            value
+        );
 
-        if (existingNurse) {
+        if (!nurse) {
             return res.status(409).json({
                 success: false,
                 message: "Nurse profile already exists for this user.",
-            })
+            });
         }
-
-        const nurse = await nurseModel.create({
-            ...value,
-            userId: req.user.userId,
-            status: "PENDING",
-        });
 
         return res.status(201).json({
             success: true,
@@ -57,14 +70,13 @@ export const createNurseProfile = async (req, res, next) => {
 
     } catch (error) {
         next(error);
-
     }
-}
+};
 
+// 2. Get Logged-in Nurse Profile
 export const getNurseProfile = async (req, res, next) => {
-
     try {
-        const nurse = await nurseModel.findOne({ userId: req.user.userId }).populate("userId", "name email phoneNumber");
+        const nurse = await getNurseProfileService(req.user.userId);
 
         if (!nurse) {
             return res.status(404).json({
@@ -80,59 +92,44 @@ export const getNurseProfile = async (req, res, next) => {
         });
 
     } catch (error) {
-        console.error("Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error.",
-            error: error.message,
-        });
-
+        next(error);
     }
-}
+};
 
+// 3. Get All Nurses
 export const getAllNurses = async (req, res, next) => {
     try {
-        if (req.user.role !== "admin") {
-            return res.status(403).json({
-                success: false,
-                message: "Only admin can see the nurse list.",
-            });
-        }
-
-        const result = await nurseModel
-            .find({})
-            .populate("userId", "fullName email phoneNumber");   // ✅ explicit fields, no password
+        const result = await getAllNursesService();
 
         return res.status(200).json({
             success: true,
             message: "Nurse list retrieved successfully.",
             data: result,
         });
-    } catch (error) {
-        next(error);   // ✅ central handler, no leak
-    }
-};
-
-export const getPendingNurses = async (req, res, next) => {
-    try {
-
-        const result = await nurseModel.find({ status: "PENDING" }).populate("userId", " fullName email phoneNumber ");
-
-        return res.status(200).json({
-            success: true,
-            message: "Pending Nurse list retrieved successfully",
-            data: result,
-        })
 
     } catch (error) {
         next(error);
     }
-}
+};
 
+// 4. Get Pending Nurses
+export const getPendingNurses = async (req, res, next) => {
+    try {
+        const result = await getPendingNursesService();
 
+        return res.status(200).json({
+            success: true,
+            message: "Pending nurse list retrieved successfully.",
+            data: result,
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+// 5. Update Nurse Status
 export const updateNurseStatus = async (req, res, next) => {
-
     const updateNurseStatusSchema = Joi.object({
         status: Joi.string()
             .valid("APPROVED", "REJECTED")
@@ -146,7 +143,8 @@ export const updateNurseStatus = async (req, res, next) => {
     });
 
     try {
-        const { error, value } = updateNurseStatusSchema.validate(req.body);
+        const { error, value } =
+            updateNurseStatusSchema.validate(req.body);
 
         if (error) {
             return res.status(400).json({
@@ -156,27 +154,18 @@ export const updateNurseStatus = async (req, res, next) => {
         }
 
         const { nurseId } = req.params;
-        const { status, rejectionReason } = value;
 
-        let updateData = {};
-
-        if (status === "APPROVED") {
-            updateData = {
-                status: "APPROVED",
-                rejectionReason: null,
-            };
-        } else {
-            updateData = {
-                status: "REJECTED",
-                rejectionReason: rejectionReason,
-                isAvailable: false,
-            };
+        if (!mongoose.isValidObjectId(nurseId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid nurse ID.",
+            });
         }
 
-        const result = await nurseModel.findOneAndUpdate(
-            { _id: nurseId },
-            { $set: updateData },
-            { new: true, runValidators: true }
+        const result = await updateNurseStatusService(
+            nurseId,
+            value.status,
+            value.rejectionReason
         );
 
         if (!result) {
@@ -188,7 +177,7 @@ export const updateNurseStatus = async (req, res, next) => {
 
         return res.status(200).json({
             success: true,
-            message: `Nurse ${status.toLowerCase()} successfully.`,
+            message: `Nurse ${value.status.toLowerCase()} successfully.`,
             data: result,
         });
 
@@ -197,27 +186,34 @@ export const updateNurseStatus = async (req, res, next) => {
     }
 };
 
-export const getNurseDetailById = async (req, res, next ) => {
-    try{
-
+// 6. Get Nurse Details By ID
+export const getNurseDetailById = async (req, res, next) => {
+    try {
         const { nurseId } = req.params;
-        const result = await nurseModel.findOne({_id: nurseId});
 
-        if(!result){
+        if (!mongoose.isValidObjectId(nurseId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid nurse ID.",
+            });
+        }
+
+        const result = await getNurseDetailByIdService(nurseId);
+
+        if (!result) {
             return res.status(404).json({
                 success: false,
-                message : "nurse not found",
-            })
+                message: "Nurse not found.",
+            });
         }
 
         return res.status(200).json({
             success: true,
-            message : "Nurse detail found Successfully",
+            message: "Nurse details retrieved successfully.",
             data: result,
+        });
 
-        })
-
-    }catch(error){
+    } catch (error) {
         next(error);
     }
-}
+};

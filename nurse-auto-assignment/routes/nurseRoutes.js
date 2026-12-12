@@ -1,12 +1,21 @@
+
 import express from "express";
 
-import { createNurseProfile, getNurseProfile, getAllNurses ,getPendingNurses, updateNurseStatus, getNurseDetailById} from "../controllers/nurse.js";
+import {
+    createNurseProfile,
+    getNurseProfile,
+    getAllNurses,
+    getPendingNurses,
+    updateNurseStatus,
+    getNurseDetailById,
+} from "../controllers/nurse.js";
 
-import  { authMiddleware } from  "../middleware/auth.js";
-import { authorizeRoles } from  "../middleware/role.js";
+import { authMiddleware } from "../middleware/auth.js";
+import { authorizeRoles } from "../middleware/role.js";
 
 const router = express.Router();
 
+// Nurse APIs
 router.post(
     "/profile",
     authMiddleware,
@@ -21,12 +30,12 @@ router.get(
     getNurseProfile
 );
 
+// Admin APIs
 router.get(
     "/listNurse",
     authMiddleware,
     authorizeRoles("admin"),
     getAllNurses
-
 );
 
 router.get(
@@ -34,7 +43,7 @@ router.get(
     authMiddleware,
     authorizeRoles("admin"),
     getPendingNurses
-)
+);
 
 router.put(
     "/updateNurseStatus/:nurseId",
@@ -48,5 +57,6 @@ router.get(
     authMiddleware,
     authorizeRoles("admin"),
     getNurseDetailById
-)
+);
+
 export default router;
