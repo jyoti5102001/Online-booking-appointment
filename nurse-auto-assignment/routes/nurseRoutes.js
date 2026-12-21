@@ -1,62 +1,70 @@
 
 import express from "express";
+import nurseController from "../controllers/nurse.js";
+import AvailabilityController  from "../controllers/nurseAvailability.js";
 
-import {
-    createNurseProfile,
-    getNurseProfile,
-    getAllNurses,
-    getPendingNurses,
-    updateNurseStatus,
-    getNurseDetailById,
-} from "../controllers/nurse.js";
 
 import { authMiddleware } from "../middleware/auth.js";
 import { authorizeRoles } from "../middleware/role.js";
 
 const router = express.Router();
 
-// Nurse APIs
+// Nurse routes
 router.post(
     "/profile",
     authMiddleware,
     authorizeRoles("nurse"),
-    createNurseProfile
+    nurseController.createNurseProfile
 );
 
 router.get(
     "/profile",
     authMiddleware,
     authorizeRoles("nurse"),
-    getNurseProfile
+    nurseController.getNurseProfile
 );
 
-// Admin APIs
+// Admin routes
 router.get(
     "/listNurse",
     authMiddleware,
     authorizeRoles("admin"),
-    getAllNurses
+    nurseController.getAllNurses
 );
 
 router.get(
-    "/pendingNurseList",
+    "/pendingNurses",
     authMiddleware,
     authorizeRoles("admin"),
-    getPendingNurses
+    nurseController.getPendingNurses
 );
 
 router.put(
-    "/updateNurseStatus/:nurseId",
+    "/updateStatus/:nurseId",
     authMiddleware,
     authorizeRoles("admin"),
-    updateNurseStatus
+    nurseController.updateNurseStatus
 );
 
 router.get(
-    "/getNurseDetails/:nurseId",
+    "/:nurseId",
     authMiddleware,
     authorizeRoles("admin"),
-    getNurseDetailById
+    nurseController.getNurseDetailById
+);
+
+router.post(
+    "/createAvailability",
+    authMiddleware,
+    authorizeRoles("nurse"),
+    AvailabilityController.createAvailability
+
+);
+
+router.put("/updateAvailability", authMiddleware,
+    authorizeRoles("nurse"),
+    AvailabilityController.updateAvailability
+
 );
 
 export default router;
